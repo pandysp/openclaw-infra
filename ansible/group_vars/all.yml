@@ -101,7 +101,8 @@ openclaw_claude_cli_skill_env:
   - OPENAI_API_KEY
   - NOTION_API_TOKEN
 # Bump only after reviewing the versioned heartbeat + cron contracts documented
-# in scripts/check-openclaw-contract.sh. Provisioning refuses scheduler changes on a mismatch.
+# in scripts/check-openclaw-contract.sh. Upstream main removes the heartbeat
+# keys the agents role writes. See AGENTS.md, "Update OpenClaw", before upgrading.
 openclaw_docs_reviewed_version: "2026.9.35"
 # Agent existence never opts into autonomous work. Deployments must explicitly
 # enable scheduled automation per agent in group_vars/openclaw.yml.

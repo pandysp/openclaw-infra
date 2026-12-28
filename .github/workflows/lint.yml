@@ -45,8 +45,13 @@ jobs:
       - name: Install Ansible
         run: pipx install --include-deps --force ansible
 
+      # Ansible bundles everything except the exact community.docker release.
+      # Use its release commit so a Galaxy outage cannot block the tests.
+      # Still check all versions against the same requirements as provisioning.
       - name: Install Ansible collections
-        run: ansible-galaxy collection install -r requirements.yml
+        run: |
+          ansible-galaxy collection install --offline git+https://github.com/ansible-collections/community.docker.git,3f5d5578e4c95c2971cabc1142139fe51785a2dc
+          ansible-galaxy collection install --offline -r requirements.yml
         working-directory: ansible
 
       - name: Syntax-check playbook

@@ -37,9 +37,12 @@ class ImageCaFloorTests(unittest.TestCase):
     def setUpClass(cls):
         cls.floor, = re.findall(r'(?m)^debian_ca_certificates_min_version: "([^"]+)"$', ALL.read_text())
         base, = re.findall(r'(?m)^FROM (\S+)$', (WORKSPACE_FILES/'Dockerfile').read_text())
-        for tag, package in (('stale', 'ca-certificates=' + STALE_VERSION), ('current', 'ca-certificates')):
-            result = build(f'{IMAGE}:{tag}', f'FROM {base}\nRUN apt-get update && apt-get install -y '
-                           f'--no-install-recommends {package} && rm -rf /var/lib/apt/lists/*\n')
+        # The live trixie index no longer carries the release package.
+        stale = ('ADD --checksum=sha256:ef590f89563aa4b46c8260d49d1cea0fc1b181d19e8df3782694706adf05c184 '
+                 'https://snapshot.debian.org/file/3003d7ee20f8100b1c4064f06db3347479a45468 /tmp/stale.deb\n')
+        for tag, package in (('stale', '/tmp/stale.deb'), ('current', 'ca-certificates')):
+            result = build(f'{IMAGE}:{tag}', f'FROM {base}\n' + (stale if tag == 'stale' else '') +
+                           f'RUN apt-get update && apt-get install -y --no-install-recommends {package}\n')
             if result.returncode:
                 raise RuntimeError(result.stdout[-3000:] + result.stderr[-3000:])
         subprocess.run(['docker', 'image', 'rm', f'{IMAGE}:absent'], capture_output=True)

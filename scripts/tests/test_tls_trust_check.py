@@ -16,7 +16,7 @@ import tempfile
 import unittest
 from unittest import mock
 
-from test_restart_replaced_programs import SYSTEMCTL
+from test_restart_replaced_programs import SYSTEMCTL, sleeper
 
 ROOT = Path(__file__).resolve().parents[2]
 CHECK = ROOT/'scripts/lib/tls-trust-check.py'
@@ -188,12 +188,9 @@ class NodeProcessDiscoveryTest(unittest.TestCase):
 
     def node(self, name, **env):
         program = self.tmp/name
-        if not program.exists():
-            shutil.copy2(shutil.which('sleep'), program)
-        process = subprocess.Popen([str(program), '300'], env={'PATH': '/usr/bin:/bin', **env})
+        process = sleeper(program, env={'PATH': '/usr/bin:/bin', **env})
         self.processes.append(process)
-        while os.readlink(f'/proc/{process.pid}/exe') != str(program):
-            pass
+        self.assertEqual(os.readlink(f'/proc/{process.pid}/exe'), str(program))
         return process.pid
 
     def discover(self, units):
