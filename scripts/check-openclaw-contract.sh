@@ -14,9 +14,8 @@
 # After reviewing a new version, bump openclaw_docs_reviewed_version in
 # ansible/group_vars/all.yml.
 # --pinned-docs also checks the pinned version's docs (every PR, see lint.yml).
-# --latest-docs checks the pinned docs and OpenClaw main's docs. Upstream main
-# moves on its own, so this runs weekly (upstream-contract.yml), not per PR: a
-# failure means "adapt the contract before the next upgrade", not "this PR broke".
+# --latest-docs also checks the migration we need before upgrading to OpenClaw
+# main (weekly, upstream-contract.yml). See AGENTS.md, "Update OpenClaw".
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -67,20 +66,36 @@ if [ "${#DOCS_REFS[@]}" -gt 0 ]; then
             || fail "could not fetch $docs heartbeat docs"
         curl -fsSL --retry 3 "$base/automation/cron-jobs.md" -o "$DOCS_TMP/$docs-cron.md" \
             || fail "could not fetch $docs cron docs"
-    done
 
-    for docs in "${DOCS_REFS[@]}"; do
-        grep -Fq 'agents.entries.*.heartbeat' "$DOCS_TMP/$docs-heartbeat.md" \
-            || fail "$docs heartbeat docs no longer describe agents.entries.*.heartbeat; review the contract"
-        grep -Fq '**only those agents** run heartbeats' "$DOCS_TMP/$docs-heartbeat.md" \
-            || fail "$docs heartbeat docs no longer state the per-agent heartbeat allowlist; review the contract"
-        grep -Fq 'heartbeat monitor scratch' "$DOCS_TMP/$docs-heartbeat.md" \
-            || fail "$docs heartbeat docs no longer keep instructions in the monitor scratch; review the contract"
+        heartbeat="$DOCS_TMP/$docs-heartbeat.md"
+        if [ "$docs" = pinned ]; then
+            grep -Fq 'agents.entries.*.heartbeat' "$heartbeat" \
+                || fail "pinned heartbeat docs no longer describe agents.entries.*.heartbeat; review the contract"
+            grep -Fq '**only those agents** run heartbeats' "$heartbeat" \
+                || fail "pinned heartbeat docs no longer state the per-agent heartbeat allowlist; review the contract"
+            grep -Fq 'heartbeat monitor scratch' "$heartbeat" \
+                || fail "pinned heartbeat docs no longer keep instructions in the monitor scratch; review the contract"
+        else
+            # openclaw#179387: Doctor removes the keys the agents role writes.
+            # Check the migration separately; never accept it for the pin.
+            migration=$(tr -d '*`' < "$heartbeat" | tr -s '[:space:]' ' ')
+            grep -Fq 'Doctor converts heartbeat settings' <<< "$migration" \
+                || fail "latest heartbeat docs no longer describe Doctor migration; review the upgrade"
+            grep -Fq "keeps each job's schedule, history, and disabled state" <<< "$migration" \
+                || fail "latest heartbeat migration changed how Doctor preserves jobs; review the upgrade"
+            grep -Fq 'one Proactive check job, turned off' <<< "$migration" \
+                || fail "latest heartbeat docs no longer promise a disabled default job; review the upgrade"
+            grep -Fq 'Other agents need their own jobs' <<< "$migration" \
+                || fail "latest heartbeat docs no longer require a job per agent; review the upgrade"
+            grep -Fq 'Put standing instructions in the prompt (--message)' <<< "$migration" \
+                || fail "latest heartbeat docs changed where standing instructions belong; review the upgrade"
+            echo "Upgrade blocked: OpenClaw main replaces heartbeat config with automation jobs. See AGENTS.md, Update OpenClaw."
+        fi
         # shellcheck disable=SC2016  # literal Markdown backticks, not a command
         grep -Fq '`openclaw cron` remains an alias' "$DOCS_TMP/$docs-cron.md" \
             || fail "$docs scheduler docs no longer keep the cron alias; review the contract"
     done
-    echo "Docs match the reviewed contract: ${DOCS_REFS[*]}"
+    echo "Docs match their reviewed contracts: ${DOCS_REFS[*]}"
 fi
 
 if [ -n "${OPENCLAW_CONTRACT_HOST:-}" ]; then

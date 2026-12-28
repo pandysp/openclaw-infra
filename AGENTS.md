@@ -184,6 +184,14 @@ ssh ubuntu@openclaw-vps.<tailnet>.ts.net 'XDG_RUNTIME_DIR=/run/user/1000 journal
 
 **Important:** Always keep the local CLI and VPS gateway on the same version. Version mismatches cause protocol errors (e.g., `system.run.prepare` not supported). After upgrading the gateway, upgrade local too:
 
+**Heartbeat migration blocks an upgrade to upstream main.** The [pinned release](https://github.com/openclaw/openclaw/blob/v2026.9.35/docs/gateway/heartbeat.md#per-agent-heartbeats) still uses the per-agent allowlist. Keep the global `0m` default and the agents role's opt-in blocks. The weekly `--latest-docs` check watches [the migration](https://github.com/openclaw/openclaw/blob/main/docs/gateway/heartbeat.md); a green run does not clear an upgrade.
+
+Before moving to a release with [openclaw#179387](https://github.com/openclaw/openclaw/pull/179387):
+
+- Take a verified backup. `openclaw doctor --fix` converts monitors to ordinary jobs and removes the heartbeat settings. An older gateway cannot read the upgraded database; roll back from the backup in a separate state directory.
+- Replace the agents role's heartbeat writes with per-agent job reconciliation. Inspect `openclaw automations list --all` first: preserve migrated jobs, IDs, history and pauses. Fresh installs have one disabled Proactive check. Other agents need their own jobs. Keep `scheduled_automation_enabled` as the opt-in.
+- Put standing instructions in `--message` (agents can overwrite scratch). Check delivery: missing routes no longer prevent runs and updates can repeat. Update `scripts/verify.sh` and Phoenix to check jobs rather than `.heartbeat.agents`, and prove a second provision leaves IDs and enabled states unchanged.
+
 A version bump changes more than the binary: the channel plugins, the container launcher and the plugin allowlist move with it, so `--tags openclaw` alone can leave every agent turn failing. Run the full provisioning:
 
 ```bash
