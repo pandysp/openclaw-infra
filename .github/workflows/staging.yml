@@ -83,6 +83,9 @@ jobs:
         timeout-minutes: 3
         uses: tailscale/github-action@v2
         with:
+          # The action's default is 1.42.0. From 1.106, two nodes that both run it use a
+          # hybrid ML-KEM-768 WireGuard handshake; the staging server installs the latest.
+          version: 1.106.4
           oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
           oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
           tags: tag:ci
