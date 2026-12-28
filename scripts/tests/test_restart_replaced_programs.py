@@ -52,6 +52,13 @@ else:
 '''
 
 
+def sleeper(program, **kwargs):
+    # Ubuntu 26.04's sleep is a multicall binary: rename it and it exits.
+    if not program.exists():
+        shutil.copy2(sys.executable, program)
+    return subprocess.Popen([str(program), '-c', 'import time; time.sleep(300)'], **kwargs)
+
+
 @unittest.skipUnless(sys.platform.startswith('linux'), 'Needs Linux /proc/<pid>/exe')
 class RestartReplacedProgramsTest(unittest.TestCase):
     def setUp(self):
@@ -81,12 +88,9 @@ class RestartReplacedProgramsTest(unittest.TestCase):
     def process(self, replaced):
         """A real running process; `replaced` deletes its program afterwards, like apt does."""
         program = self.tmp/f'program-{len(self.processes)}'
-        shutil.copy2(shutil.which('sleep'), program)
-        process = subprocess.Popen([str(program), '300'])
+        process = sleeper(program)
         self.processes.append(process)
-        # Wait until exec finished, so the link names the copied program.
-        while os.readlink(f'/proc/{process.pid}/exe') != str(program):
-            pass
+        self.assertEqual(os.readlink(f'/proc/{process.pid}/exe'), str(program))
         if replaced:
             program.unlink()
         return process.pid
